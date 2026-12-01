@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splendora Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#fff5fa;color:#29202a;margin:0;padding:20px}
+.wrap{max-width:650px;margin:auto}
+h1{color:#b88635;text-align:center}
+.card{background:white;padding:20px;margin:15px 0;border-radius:14px;box-shadow:0 2px 12px #ddd}
+input,textarea,select,button{box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:7px;font-size:15px}
+button{background:#c21870;color:white;border:0;font-weight:bold}
+.secondary{background:#29202a}
+.product{border-top:1px solid #eee;padding:12px 0}
+.product img{width:85px;height:85px;object-fit:cover;border-radius:8px}
+small{color:#777}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>SPLENDORA</h1>
+<p style="text-align:center">HAVEN OF BEAUTY · ADMIN</p>
+
+<div class="card" id="setup">
+<h3>Connect your store</h3>
+<input id="project" placeholder="Supabase Project URL">
+<input id="key" placeholder="Supabase Publishable or anon key">
+<button onclick="connect()">Connect</button>
+<small>Use your project's URL and public publishable/anon key. Never use a secret or service_role key.</small>
+</div>
+
+<div class="card" id="login" hidden>
+<h3>Admin login</h3>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signIn()">Sign in</button>
+</div>
+
+<div id="dashboard" hidden>
+<div class="card">
+<h3>Add a product</h3>
+<input id="name" placeholder="Product name">
+<textarea id="description" placeholder="Product description"></textarea>
+<input id="price" type="number" placeholder="Price in Naira">
+<select id="category">
+<option value="Jewelry">Jewelry</option>
+<option value="Fashion Accessories">Fashion Accessories</option>
+<option value="Lingerie">Lingerie</option>
+<option value="Lovely Finds">Lovely Finds</option>
+</select>
+<label>Product photograph</label>
+<input id="photo" type="file" accept="image/*">
+<button onclick="addProduct()">Save product</button>
+</div>
+
+<div class="card">
+<h3>Your products</h3>
+<div id="products">Loading products...</div>
+<button class="secondary" onclick="signOut()">Sign out</button>
+</div>
+</div>
+<p id="message"></p>
+</div>
+
+<script>
+let db;
+
+function say(message){
+ document.getElementById('message').textContent=message;
+}
+
+function connect(){
+ const url=document.getElementById('project').value.trim();
+ const key=document.getElementById('key').value.trim();
+ if(!url || !key){say('Please enter both Supabase details.');return;}
+ try{
+  db=window.supabase.createClient(url,key);
+  document.getElementById('setup').hidden=true;
+  document.getElementById('login').hidden=false;
+  say('Connection details entered. Please sign in.');
+ }catch(e){say('Could not connect. Check your details.');}
+}
+
+async function signIn(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){say(error.message);return;}
+ const {data}=await db.auth.getUser();
+ if(data.user.email!=='splendora.hob@gmail.com'){
+  await db.auth.signOut();
+  say('This account is not authorised.');
+  return;
+ }
+ document.getElementById('login').hidden=true;
+ document.getElementById('dashboard').hidden=false;
+ loadProducts();
+}
+
+async function addProduct(){
+ const name=document.getElementById('name').value.trim();
+ const description=document.getElementById('description').value.trim();
+ const price=Number(document.getElementById('price').value);
+ const category=document.getElementById('category').value;
+ const file=document.getElementById('photo').files[0];
+
+ if(!name || !price || !file){say('Enter a name, price and product photo.');return;}
+
+ say('Uploading product...');
+ const ext=file.name.split('.').pop();
+ const path=crypto.randomUUID()+'.'+ext;
+ const {error:uploadError}=await db.storage.from('product-images').upload(path,file);
+ if(uploadError){say(uploadError.message);return;}
+
+ const {data:imageData}=db.storage.from('product-images').getPublicUrl(path);
+
+ const {error}=await db.from('products').insert({
+  name,description,price,category,
+  image_url:imageData.publicUrl,
+  is_active:true
+ });
+
+ if(error){say(error.message);return;}
+
+ document.getElementById('name').value='';
+ document.getElementById('description').value='';
+ document.getElementById('price').value='';
+ document.getElementById('photo').value='';
+ say('Product saved successfully!');
+ loadProducts();
+}
+
+async function loadProducts(){
+ const {data,error}=await db.from('products')
+  .select('*').order('created_at',{ascending:false});
+ if(error){say(error.message);return;}
+ const area=document.getElementById('products');
+ area.innerHTML='';
+ if(!data.length){area.textContent='No products added yet.';return;}
+ data.forEach(p=>{
+  const item=document.createElement('div');
+  item.className='product';
+  const img=document.createElement('img');
+  img.src=p.image_url||'';
+  img.alt=p.name;
+  const title=document.createElement('strong');
+  title.textContent=p.name;
+  const details=document.createElement('p');
+  details.textContent=p.category+' · ₦'+Number(p.price).toLocaleString('en-NG');
+  const status=document.createElement('small');
+  status.textContent=p.is_active?'Visible in store':'Hidden from store';
+  const toggle=document.createElement('button');
+  toggle.textContent=p.is_active?'Hide product':'Show product';
+  toggle.onclick=()=>changeStatus(p.id,!p.is_active);
+  const del=document.createElement('button');
+  del.className='secondary';
+  del.textContent='Delete product';
+  del.onclick=()=>deleteProduct(p.id);
+  item.append(img,title,details,status,toggle,del);
+  area.appendChild(item);
+ });
+}
+
+async function changeStatus(id,active){
+ const {error}=await db.from('products').update({is_active:active}).eq('id',id);
+ if(error){say(error.message);return;}
+ loadProducts();
+}
+
+async function deleteProduct(id){
+ if(!confirm('Delete this product?'))return;
+ const {error}=await db.from('products').delete().eq('id',id);
+ if(error){say(error.message);return;}
+ say('Product deleted.');
+ loadProducts();
+}
+
+async function signOut(){
+ await db.auth.signOut();
+ document.getElementById('dashboard').hidden=true;
+ document.getElementById('login').hidden=false;
+ say('You have signed out.');
+}
+</script>
+</body>
+</html>
