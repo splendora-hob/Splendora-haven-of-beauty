@@ -72,17 +72,30 @@ function say(message){
  document.getElementById('message').textContent=message;
 }
 
+
 function connect(){
  const url=document.getElementById('project').value.trim();
  const key=document.getElementById('key').value.trim();
- if(!url || !key){say('Please enter both Supabase details.');return;}
+
+ if(!url || !key){
+  say('Please enter both Supabase details.');
+  return;
+ }
+
  try{
   db=window.supabase.createClient(url,key);
+
+  localStorage.setItem('splendora_project_url',url);
+  localStorage.setItem('splendora_public_key',key);
+
   document.getElementById('setup').hidden=true;
   document.getElementById('login').hidden=false;
-  say('Connection details entered. Please sign in.');
- }catch(e){say('Could not connect. Check your details.');}
+  say('Connection saved. Please sign in.');
+ }catch(e){
+  say('Could not connect. Check your details.');
+ }
 }
+
 
 async function signIn(){
  const email=document.getElementById('email').value.trim();
@@ -184,6 +197,21 @@ async function signOut(){
  document.getElementById('login').hidden=false;
  say('You have signed out.');
 }
+ 
+const savedUrl = localStorage.getItem('splendora_project_url');
+const savedKey = localStorage.getItem('splendora_public_key');
+
+if (savedUrl && savedKey) {
+ try {
+  db = window.supabase.createClient(savedUrl, savedKey);
+  document.getElementById('setup').hidden = true;
+  document.getElementById('login').hidden = false;
+  say('Your store connection has been restored. Please sign in.');
+ } catch(e) {
+  say('Please reconnect your store.');
+ }
+}
+
 </script>
 </body>
 </html>
