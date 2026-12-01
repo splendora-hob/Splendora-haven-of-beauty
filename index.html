@@ -122,4 +122,124 @@ function render(filter='all'){
 function setFilter(f){render(f);document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',({'all':'All items','jewelry':'Jewelry','accessories':'Accessories','lingerie':'Lingerie','lovely':'Lovely finds'})[f]===b.textContent));}
 render();document.getElementById('year').textContent=new Date().getFullYear();
 </script>
+ 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const splendoraDb = window.supabase.createClient(
+  'https://rfkffoyekkhyjgfgkqct.supabase.co',
+  'sb_publishable_c7um8bmLFAaUs3izZ6QaYQ_kJu_x5_y'
+);
+
+const splendoraProductGrid = document.getElementById('products');
+let splendoraAllProducts = [];
+
+function splendoraCategoryType(category) {
+  const c = (category || '').toLowerCase();
+  if (c.includes('jewel')) return 'jewelry';
+  if (c.includes('accessor')) return 'accessories';
+  if (c.includes('linger') || c.includes('secret') || c.includes('shapewear')) return 'lingerie';
+  if (c.includes('lovely') || c.includes('find')) return 'lovely';
+  return 'lovely';
+}
+
+function splendoraRender(items, filter = 'all') {
+  splendoraProductGrid.innerHTML = '';
+
+  const visible = items.filter(item =>
+    filter === 'all' || splendoraCategoryType(item.category) === filter
+  );
+
+  if (!visible.length) {
+    splendoraProductGrid.textContent = 'No products available in this collection yet. Please check back soon.';
+    return;
+  }
+
+  visible.forEach(item => {
+    const card = document.createElement('article');
+    card.className = 'product';
+
+    const photo = document.createElement('div');
+    photo.className = 'product-photo';
+
+    if (item.image_url) {
+      const img = document.createElement('img');
+      img.src = item.image_url;
+      img.alt = item.name;
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'cover';
+      photo.appendChild(img);
+    } else {
+      photo.textContent = item.category || 'Splendora';
+    }
+
+    const body = document.createElement('div');
+    body.className = 'product-body';
+
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = item.category || 'Lovely Finds';
+
+    const title = document.createElement('h3');
+    title.textContent = item.name;
+
+    const desc = document.createElement('p');
+    desc.textContent = item.description || '';
+
+    const price = document.createElement('div');
+    price.className = 'price';
+    price.textContent = '₦' + Number(item.price || 0).toLocaleString('en-NG');
+
+    const link = document.createElement('a');
+    link.className = 'order';
+    link.textContent = 'Order on WhatsApp';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.href = 'https://wa.me/2348071199201?text=' +
+      encodeURIComponent('Hello Splendora, I would like to order: ' + item.name + '. Please confirm availability.');
+
+    body.append(tag, title, desc, price, link);
+    card.append(photo, body);
+    splendoraProductGrid.appendChild(card);
+  });
+}
+
+async function splendoraLoadProducts() {
+  splendoraProductGrid.textContent = 'Loading our beautiful finds...';
+
+  const { data, error } = await splendoraDb
+    .from('products')
+    .select('id,name,description,price,category,image_url')
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    splendoraProductGrid.textContent = 'We are having trouble loading products. Please try again shortly.';
+    console.error(error.message);
+    return;
+  }
+
+  splendoraAllProducts = data || [];
+  splendoraRender(splendoraAllProducts);
+}
+
+function setFilter(filter) {
+  splendoraRender(splendoraAllProducts, filter);
+
+  const labels = {
+    all: 'All items',
+    jewelry: 'Jewelry',
+    accessories: 'Accessories',
+    lingerie: 'Lingerie',
+    lovely: 'Lovely finds'
+  };
+
+  document.querySelectorAll('.filter').forEach(button => {
+    button.classList.toggle('active', button.textContent.trim() === labels[filter]);
+  });
+}
+
+splendoraLoadProducts();
+</script>
+
 </body></html>
