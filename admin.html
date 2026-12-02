@@ -52,7 +52,7 @@ small{color:#777}
 <option value="Lovely Finds">Lovely Finds</option>
 </select>
 <label>Product photograph</label>
-<input id="photo" type="file" accept="image/*">
+<input id="photo" type="file" accept="image/*" multiple>
 <button onclick="addProduct()">Save product</button>
 </div>
 
@@ -118,30 +118,57 @@ async function addProduct(){
  const description=document.getElementById('description').value.trim();
  const price=Number(document.getElementById('price').value);
  const category=document.getElementById('category').value;
- const file=document.getElementById('photo').files[0];
+ const files=Array.from(document.getElementById('photo').files);
 
- if(!name || !price || !file){say('Enter a name, price and product photo.');return;}
+ if(!name || !price || files.length===0){
+  say('Enter a name, price and at least one product photo.');
+  return;
+ }
 
- say('Uploading product...');
- const ext=file.name.split('.').pop();
- const path=crypto.randomUUID()+'.'+ext;
- const {error:uploadError}=await db.storage.from('product-images').upload(path,file);
- if(uploadError){say(uploadError.message);return;}
+ say('Uploading product pictures...');
 
- const {data:imageData}=db.storage.from('product-images').getPublicUrl(path);
+ const imageUrls=[];
+
+ for(const file of files){
+  const ext=file.name.split('.').pop();
+  const path=crypto.randomUUID()+'.'+ext;
+
+  const {error:uploadError}=await db.storage
+   .from('product-images')
+   .upload(path,file);
+
+  if(uploadError){
+   say(uploadError.message);
+   return;
+  }
+
+  const {data:imageData}=db.storage
+   .from('product-images')
+   .getPublicUrl(path);
+
+  imageUrls.push(imageData.publicUrl);
+ }
 
  const {error}=await db.from('products').insert({
-  name,description,price,category,
-  image_url:imageData.publicUrl,
+  name,
+  description,
+  price,
+  category,
+  image_url:imageUrls[0],
+  image_urls:imageUrls,
   is_active:true
  });
 
- if(error){say(error.message);return;}
+ if(error){
+  say(error.message);
+  return;
+ }
 
  document.getElementById('name').value='';
  document.getElementById('description').value='';
  document.getElementById('price').value='';
  document.getElementById('photo').value='';
+
  say('Product saved successfully!');
  loadProducts();
 }
