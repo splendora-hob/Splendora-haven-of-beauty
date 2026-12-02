@@ -123,15 +123,28 @@ function splendoraRender(items, filter = 'all') {
 
     const photo = document.createElement('div');
     photo.className = 'product-photo';
+    photo.style.display = 'flex';
+    photo.style.overflowX = 'auto';
+    photo.style.scrollSnapType = 'x mandatory';
+    photo.style.justifyContent = 'flex-start';
 
-    if (item.image_url) {
-      const img = document.createElement('img');
-      img.src = item.image_url;
-      img.alt = item.name;
-      img.style.width = '100%';
-      img.style.height = '100%';
-      img.style.objectFit = 'cover';
-      photo.appendChild(img);
+    const photos = Array.isArray(item.image_urls) && item.image_urls.length
+      ? item.image_urls
+      : (item.image_url ? [item.image_url] : []);
+
+    if (photos.length) {
+      photos.forEach(url => {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = item.name;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.flex = '0 0 100%';
+        img.style.minWidth = '100%';
+        img.style.objectFit = 'cover';
+        img.style.scrollSnapAlign = 'start';
+        photo.appendChild(img);
+      });
     } else {
       photo.textContent = item.category || 'Splendora';
     }
@@ -161,22 +174,17 @@ function splendoraRender(items, filter = 'all') {
     link.href = 'https://wa.me/2348071199201?text=' +
       encodeURIComponent('Hello Splendora, I would like to order: ' + item.name + '. Please confirm availability.');
 
-    body.appendChild(tag);
-body.appendChild(title);
-body.appendChild(desc);
-body.appendChild(price);
-body.appendChild(link);
+    body.append(tag, title, desc, price, link);
     card.append(photo, body);
     splendoraProductGrid.appendChild(card);
   });
 }
-
 async function splendoraLoadProducts() {
   splendoraProductGrid.textContent = 'Loading our beautiful finds...';
 
   const { data, error } = await splendoraDb
     .from('products')
-    .select('id,name,description,price,category,image_url')
+   .select('id,name,description,price,category,image_url,image_urls')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
