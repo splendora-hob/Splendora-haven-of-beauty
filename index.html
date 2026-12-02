@@ -161,7 +161,11 @@ function splendoraRender(items, filter = 'all') {
     link.href = 'https://wa.me/2348071199201?text=' +
       encodeURIComponent('Hello Splendora, I would like to order: ' + item.name + '. Please confirm availability.');
 
-    body.append(tag, title, desc, price, link);
+    body.appendChild(tag);
+body.appendChild(title);
+body.appendChild(desc);
+body.appendChild(price);
+body.appendChild(link);
     card.append(photo, body);
     splendoraProductGrid.appendChild(card);
   });
