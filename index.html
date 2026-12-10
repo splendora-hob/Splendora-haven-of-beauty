@@ -200,7 +200,7 @@ function splendoraRender(items, filter = 'all') {
     card.append(photo, body);
     splendoraProductGrid.appendChild(card);
   });
-
+  document.querySelectorAll('.splendora-pagination').forEach(el => el.remove());
   const pagination = document.createElement('div');
   pagination.className = 'splendora-pagination';
   pagination.style.display = 'flex';
