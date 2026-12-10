@@ -105,19 +105,41 @@ function splendoraCategoryType(category) {
   return 'lovely';
 }
 
+
+let splendoraCurrentPage = 1;
+const splendoraProductsPerPage = 10;
+let splendoraCurrentFilter = 'all';
+
 function splendoraRender(items, filter = 'all') {
-  splendoraProductGrid.innerHTML = '';
+  splendoraCurrentFilter = filter;
 
   const visible = items.filter(item =>
     filter === 'all' || splendoraCategoryType(item.category) === filter
   );
 
+  splendoraProductGrid.innerHTML = '';
+
   if (!visible.length) {
-    splendoraProductGrid.textContent = 'No products available in this collection yet. Please check back soon.';
+    splendoraProductGrid.textContent =
+      'No products available in this collection yet. Please check back soon.';
     return;
   }
 
-  visible.forEach(item => {
+  const totalPages = Math.ceil(
+    visible.length / splendoraProductsPerPage
+  );
+
+  if (splendoraCurrentPage > totalPages) {
+    splendoraCurrentPage = totalPages;
+  }
+
+  const start = (splendoraCurrentPage - 1) * splendoraProductsPerPage;
+  const pageItems = visible.slice(
+    start,
+    start + splendoraProductsPerPage
+  );
+
+  pageItems.forEach(item => {
     const card = document.createElement('article');
     card.className = 'product';
 
@@ -178,27 +200,78 @@ function splendoraRender(items, filter = 'all') {
     card.append(photo, body);
     splendoraProductGrid.appendChild(card);
   });
+
+  const pagination = document.createElement('div');
+  pagination.className = 'splendora-pagination';
+  pagination.style.display = 'flex';
+  pagination.style.justifyContent = 'center';
+  pagination.style.alignItems = 'center';
+  pagination.style.flexWrap = 'wrap';
+  pagination.style.gap = '8px';
+  pagination.style.margin = '30px 0';
+  pagination.style.width = '100%';
+
+  function makeButton(label, page, active = false, disabled = false) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.type = 'button';
+    button.disabled = disabled;
+    button.style.padding = '10px 14px';
+    button.style.border = '1px solid #d7a6bc';
+    button.style.borderRadius = '6px';
+    button.style.background = active ? '#c2185b' : '#ffffff';
+    button.style.color = active ? '#ffffff' : '#333333';
+    button.style.cursor = disabled ? 'default' : 'pointer';
+    button.style.opacity = disabled ? '0.45' : '1';
+
+    button.addEventListener('click', () => {
+      splendoraCurrentPage = page;
+      splendoraRender(splendoraAllProducts, splendoraCurrentFilter);
+      document.getElementById('shop').scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    });
+
+    pagination.appendChild(button);
+  }
+
+  makeButton('← Previous', splendoraCurrentPage - 1, false,
+    splendoraCurrentPage === 1);
+
+  for (let page = 1; page <= totalPages; page++) {
+    makeButton(String(page), page, page === splendoraCurrentPage);
+  }
+
+  makeButton('Next →', splendoraCurrentPage + 1, false,
+    splendoraCurrentPage === totalPages);
+
+  splendoraProductGrid.insertAdjacentElement('afterend', pagination);
 }
+
 async function splendoraLoadProducts() {
   splendoraProductGrid.textContent = 'Loading our beautiful finds...';
 
   const { data, error } = await splendoraDb
     .from('products')
-   .select('id,name,description,price,category,image_url,image_urls')
+    .select('id,name,description,price,category,image_url,image_urls')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
   if (error) {
-    splendoraProductGrid.textContent = 'We are having trouble loading products. Please try again shortly.';
+    splendoraProductGrid.textContent =
+      'We are having trouble loading products. Please try again shortly.';
     console.error(error.message);
     return;
   }
 
   splendoraAllProducts = data || [];
+  splendoraCurrentPage = 1;
   splendoraRender(splendoraAllProducts);
 }
 
 function setFilter(filter) {
+  splendoraCurrentPage = 1;
   splendoraRender(splendoraAllProducts, filter);
 
   const labels = {
@@ -210,11 +283,15 @@ function setFilter(filter) {
   };
 
   document.querySelectorAll('.filter').forEach(button => {
-    button.classList.toggle('active', button.textContent.trim() === labels[filter]);
+    button.classList.toggle(
+      'active',
+      button.textContent.trim() === labels[filter]
+    );
   });
 }
 
 splendoraLoadProducts();
+;
 </script>
 
 </body></html>
