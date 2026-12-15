@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -45,12 +46,27 @@ small{color:#777}
 <input id="name" placeholder="Product name">
 <textarea id="description" placeholder="Product description"></textarea>
 <input id="price" type="number" placeholder="Price in Naira">
-<select id="category">
+
+<label>Product category</label>
+<select id="category" onchange="updateSubcategoryVisibility()">
 <option value="Jewelry">Jewelry</option>
 <option value="Fashion Accessories">Fashion Accessories</option>
 <option value="Lingerie">Lingerie</option>
 <option value="Lovely Finds">Lovely Finds</option>
 </select>
+
+<div id="subcategoryBox">
+<label>Jewelry subcategory</label>
+<select id="subcategory">
+<option value="">Select jewelry section</option>
+<option value="Wrist Adornments">Wrist Adornments</option>
+<option value="Necklaces">Necklaces</option>
+<option value="Ear Adornments">Ear Adornments</option>
+<option value="Ring Collection">Ring Collection</option>
+<option value="Jewelry Sets">Jewelry Sets</option>
+</select>
+</div>
+
 <label>Product photograph</label>
 <input id="photo" type="file" accept="image/*" multiple>
 <button onclick="addProduct()">Save product</button>
@@ -62,6 +78,7 @@ small{color:#777}
 <button class="secondary" onclick="signOut()">Sign out</button>
 </div>
 </div>
+
 <p id="message"></p>
 </div>
 
@@ -72,6 +89,16 @@ function say(message){
  document.getElementById('message').textContent=message;
 }
 
+function updateSubcategoryVisibility(){
+ const category=document.getElementById('category').value;
+ const box=document.getElementById('subcategoryBox');
+
+ box.hidden=category!=='Jewelry';
+
+ if(category!=='Jewelry'){
+  document.getElementById('subcategory').value='';
+ }
+}
 
 function connect(){
  const url=document.getElementById('project').value.trim();
@@ -96,20 +123,29 @@ function connect(){
  }
 }
 
-
 async function signIn(){
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
+
  const {error}=await db.auth.signInWithPassword({email,password});
- if(error){say(error.message);return;}
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
  const {data}=await db.auth.getUser();
+
  if(data.user.email!=='splendora.hob@gmail.com'){
   await db.auth.signOut();
   say('This account is not authorised.');
   return;
  }
+
  document.getElementById('login').hidden=true;
  document.getElementById('dashboard').hidden=false;
+
+ updateSubcategoryVisibility();
  loadProducts();
 }
 
@@ -118,10 +154,18 @@ async function addProduct(){
  const description=document.getElementById('description').value.trim();
  const price=Number(document.getElementById('price').value);
  const category=document.getElementById('category').value;
+ const subcategory=category==='Jewelry'
+  ?document.getElementById('subcategory').value
+  :null;
  const files=Array.from(document.getElementById('photo').files);
 
  if(!name || !price || files.length===0){
   say('Enter a name, price and at least one product photo.');
+  return;
+ }
+
+ if(category==='Jewelry' && !subcategory){
+  say('Please select a Jewelry subcategory.');
   return;
  }
 
@@ -154,6 +198,7 @@ async function addProduct(){
   description,
   price,
   category,
+  subcategory,
   image_url:imageUrls[0],
   image_urls:imageUrls,
   is_active:true
@@ -168,6 +213,10 @@ async function addProduct(){
  document.getElementById('description').value='';
  document.getElementById('price').value='';
  document.getElementById('photo').value='';
+ document.getElementById('subcategory').value='';
+
+ document.getElementById('category').value='Jewelry';
+ updateSubcategoryVisibility();
 
  say('Product saved successfully!');
  loadProducts();
@@ -176,69 +225,103 @@ async function addProduct(){
 async function loadProducts(){
  const {data,error}=await db.from('products')
   .select('*').order('created_at',{ascending:false});
- if(error){say(error.message);return;}
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
  const area=document.getElementById('products');
  area.innerHTML='';
- if(!data.length){area.textContent='No products added yet.';return;}
+
+ if(!data.length){
+  area.textContent='No products added yet.';
+  return;
+ }
+
  data.forEach(p=>{
   const item=document.createElement('div');
   item.className='product';
+
   const img=document.createElement('img');
   img.src=p.image_url||'';
   img.alt=p.name;
+
   const title=document.createElement('strong');
   title.textContent=p.name;
+
   const details=document.createElement('p');
-  details.textContent=p.category+' · ₦'+Number(p.price).toLocaleString('en-NG');
+  details.textContent=p.category+
+   (p.subcategory?' · '+p.subcategory:'')+
+   ' · ₦'+Number(p.price).toLocaleString('en-NG');
+
   const status=document.createElement('small');
   status.textContent=p.is_active?'Visible in store':'Hidden from store';
+
   const toggle=document.createElement('button');
   toggle.textContent=p.is_active?'Hide product':'Show product';
   toggle.onclick=()=>changeStatus(p.id,!p.is_active);
+
   const del=document.createElement('button');
   del.className='secondary';
   del.textContent='Delete product';
   del.onclick=()=>deleteProduct(p.id);
+
   item.append(img,title,details,status,toggle,del);
   area.appendChild(item);
  });
 }
 
 async function changeStatus(id,active){
- const {error}=await db.from('products').update({is_active:active}).eq('id',id);
- if(error){say(error.message);return;}
+ const {error}=await db.from('products')
+  .update({is_active:active}).eq('id',id);
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
  loadProducts();
 }
 
 async function deleteProduct(id){
  if(!confirm('Delete this product?'))return;
+
  const {error}=await db.from('products').delete().eq('id',id);
- if(error){say(error.message);return;}
+
+ if(error){
+  say(error.message);
+  return;
+ }
+
  say('Product deleted.');
  loadProducts();
 }
 
 async function signOut(){
  await db.auth.signOut();
+
  document.getElementById('dashboard').hidden=true;
  document.getElementById('login').hidden=false;
+
  say('You have signed out.');
 }
- 
-const savedUrl = localStorage.getItem('splendora_project_url');
-const savedKey = localStorage.getItem('splendora_public_key');
 
-if (savedUrl && savedKey) {
- try {
-  db = window.supabase.createClient(savedUrl, savedKey);
-  document.getElementById('setup').hidden = true;
-  document.getElementById('login').hidden = false;
+const savedUrl=localStorage.getItem('splendora_project_url');
+const savedKey=localStorage.getItem('splendora_public_key');
+
+if(savedUrl && savedKey){
+ try{
+  db=window.supabase.createClient(savedUrl,savedKey);
+  document.getElementById('setup').hidden=true;
+  document.getElementById('login').hidden=false;
   say('Your store connection has been restored. Please sign in.');
- } catch(e) {
+ }catch(e){
   say('Please reconnect your store.');
  }
 }
 
+updateSubcategoryVisibility();
 </script>
 </body>
 </html>
