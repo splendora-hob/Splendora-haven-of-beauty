@@ -29,6 +29,21 @@ h1{font:clamp(42px,6vw,72px)/1.04 Georgia,serif;margin:17px 0;color:#291c25;font
 section{max-width:1180px;margin:auto;padding:68px 22px}.section-head{text-align:center;margin-bottom:32px}.section-head .eyebrow{margin-bottom:10px}.section-head h2{font:clamp(30px,4vw,43px) Georgia,serif;margin:0 0 10px}.section-head p{color:var(--muted);font-size:14px;line-height:1.7}
 .categories{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.cat{border-radius:16px;overflow:hidden;background:var(--soft);transition:.2s}.cat:hover{transform:translateY(-4px)}.cat img{width:100%;height:190px;object-fit:cover;display:block}.cat-info{padding:17px}.cat-info h3{font:22px Georgia,serif;margin:0 0 7px}.cat-info p{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
 .shop{background:#fffafd;max-width:none}.shop-inner{max-width:1180px;margin:auto}.filters{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:25px 0 30px}.filter{border:1px solid var(--line);background:white;color:var(--ink);padding:10px 16px;border-radius:99px;font-size:12px}.filter.active,.filter:hover{background:var(--deep);color:#fff;border-color:var(--deep)}
+  .jewelry-subfilter{
+  border:1px solid var(--line);
+  background:white;
+  color:var(--ink);
+  padding:10px 16px;
+  border-radius:99px;
+  font-size:12px;
+}
+.jewelry-subfilter.active,
+.jewelry-subfilter:hover{
+  background:var(--pink);
+  color:#fff;
+  border-color:var(--pink);
+}
+
 .products{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}.product{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}.product-photo{height:190px;background:linear-gradient(145deg,#f8e5ee,#f1d5e2);display:grid;place-items:center;color:#9d6b83;font:italic 18px Georgia;position:relative}.product-photo img{width:100%;height:100%;object-fit:cover}.product-body{padding:15px;display:flex;flex-direction:column;flex:1}.tag{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--pink);font-weight:bold}.product h3{font:18px Georgia,serif;margin:7px 0}.product p{font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 12px;flex:1}.price{font-weight:bold;font-size:15px;margin-bottom:12px}.order{display:block;text-align:center;background:#211b20;color:white;padding:10px;border-radius:7px;font-size:12px;font-weight:bold}.order:hover{background:var(--pink)}
 .note{text-align:center;color:var(--muted);font-size:11px;margin-top:18px}
 .secret{background:linear-gradient(115deg,#251c23,#543044);color:white;max-width:none}.secret-inner{max-width:1180px;margin:auto;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px;padding:68px 22px}.secret h2{font:clamp(34px,4vw,48px) Georgia,serif;margin:12px 0}.secret p{color:#e6d6df;line-height:1.8;font-size:14px}.secret .eyebrow{color:#f1b8d2}.secret img{width:100%;height:310px;object-fit:cover;border-radius:16px}
@@ -67,8 +82,22 @@ footer{background:#211b20;color:#fff;padding:42px 22px 24px}.footer-inner{max-wi
 <div class="shop" id="shop"><div class="shop-inner"><section>
 <div class="section-head"><div class="eyebrow">The Splendora edit</div><h2>Find something lovely</h2><p>Browse a selection of customer favourites. Tap “Order on WhatsApp” to place your order or confirm availability.</p></div>
 <div class="filters">
-<button class="filter active" onclick="setFilter('all')">All items</button><button class="filter" onclick="setFilter('jewelry')">Jewelry</button><button class="filter" onclick="setFilter('accessories')">Accessories</button><button class="filter" onclick="setFilter('lingerie')">Lingerie</button><button class="filter" onclick="setFilter('lovely')">Lovely finds</button>
+<button class="filter active" onclick="setFilter('all')">All items</button>
+<button class="filter" onclick="setFilter('jewelry')">Jewelry</button>
+<button class="filter" onclick="setFilter('accessories')">Accessories</button>
+<button class="filter" onclick="setFilter('lingerie')">Lingerie</button>
+<button class="filter" onclick="setFilter('lovely')">Lovely finds</button>
 </div>
+
+<div id="jewelrySubfilters" class="filters" style="display:none;">
+<button class="jewelry-subfilter active" onclick="setJewelrySubcategory('all')">All Jewelry</button>
+<button class="jewelry-subfilter" onclick="setJewelrySubcategory('wrist')">Wrist Adornments</button>
+<button class="jewelry-subfilter" onclick="setJewelrySubcategory('necklaces')">Necklaces</button>
+<button class="jewelry-subfilter" onclick="setJewelrySubcategory('ears')">Ear Adornments</button>
+<button class="jewelry-subfilter" onclick="setJewelrySubcategory('rings')">Ring Collection</button>
+<button class="jewelry-subfilter" onclick="setJewelrySubcategory('sets')">Jewelry Sets</button>
+</div>
+
 <div class="products" id="products"></div>
 <p class="note">Prices are in Nigerian naira (₦). Product availability, colours and sizes are subject to confirmation. Delivery fee is calculated separately.</p>
 </section></div></div>
@@ -105,20 +134,78 @@ function splendoraCategoryType(category) {
   return 'lovely';
 }
 
+function splendoraGetSubcategory(item) {
+  if (item.subcategory) {
+    const saved = item.subcategory.toLowerCase().trim();
+
+    if (saved.includes('wrist')) return 'wrist';
+    if (saved.includes('necklace')) return 'necklaces';
+    if (saved.includes('ear')) return 'ears';
+    if (saved.includes('ring')) return 'rings';
+    if (saved.includes('set')) return 'sets';
+  }
+
+  const name = (item.name || '').toLowerCase();
+  const description = (item.description || '').toLowerCase();
+  const words = name + ' ' + description;
+
+  if (
+    words.includes('jewelry set') ||
+    words.includes('jewellery set') ||
+    words.includes('earring set') ||
+    words.includes('necklace set') ||
+    words.includes('matching set') ||
+    words.includes('bangle and ring set')
+  ) return 'sets';
+
+  if (
+    words.includes('bracelet') ||
+    words.includes('bangle') ||
+    words.includes('wrist') ||
+    words.includes('cuff')
+  ) return 'wrist';
+
+  if (
+    words.includes('necklace') ||
+    words.includes('pendant') ||
+    words.includes('chain')
+  ) return 'necklaces';
+
+  if (
+    words.includes('earring') ||
+    words.includes('stud') ||
+    words.includes('hoop') ||
+    words.includes('ear clip')
+  ) return 'ears';
+
+  if (words.includes('ring')) return 'rings';
+
+  return '';
+}
+
 
 let splendoraCurrentPage = 1;
 const splendoraProductsPerPage = 10;
 let splendoraCurrentFilter = 'all';
-
+let splendoraCurrentSubcategory = 'all';
 function splendoraRender(items, filter = 'all') {
   splendoraCurrentFilter = filter;
 
-  const visible = items.filter(item =>
-    filter === 'all' || splendoraCategoryType(item.category) === filter
-  );
+  const visible = items.filter(item => {
+  const matchesCategory =
+    filter === 'all' || splendoraCategoryType(item.category) === filter;
 
-  splendoraProductGrid.innerHTML = '';
+  const matchesSubcategory =
+    filter !== 'jewelry' ||
+    splendoraCurrentSubcategory === 'all' ||
+    splendoraGetSubcategory(item) === splendoraCurrentSubcategory;
 
+  return matchesCategory && matchesSubcategory;
+});
+
+    splendoraProductGrid.innerHTML = '';
+
+  document.querySelectorAll('.splendora-pagination').forEach(el => el.remove());
   if (!visible.length) {
     splendoraProductGrid.textContent =
       'No products available in this collection yet. Please check back soon.';
@@ -176,7 +263,20 @@ function splendoraRender(items, filter = 'all') {
 
     const tag = document.createElement('span');
     tag.className = 'tag';
-    tag.textContent = item.category || 'Lovely Finds';
+    const subcategoryLabels = {
+  wrist: 'Wrist Adornments',
+  necklaces: 'Necklaces',
+  ears: 'Ear Adornments',
+  rings: 'Ring Collection',
+  sets: 'Jewelry Sets'
+};
+
+const detectedSubcategory = splendoraGetSubcategory(item);
+
+tag.textContent =
+  splendoraCategoryType(item.category) === 'jewelry' && detectedSubcategory
+    ? subcategoryLabels[detectedSubcategory]
+    : item.category || 'Lovely Finds';
 
     const title = document.createElement('h3');
     title.textContent = item.name;
@@ -254,7 +354,7 @@ async function splendoraLoadProducts() {
 
   const { data, error } = await splendoraDb
     .from('products')
-    .select('id,name,description,price,category,image_url,image_urls')
+   .select('id,name,description,price,category,subcategory,image_url,image_urls')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
@@ -272,6 +372,18 @@ async function splendoraLoadProducts() {
 
 function setFilter(filter) {
   splendoraCurrentPage = 1;
+  splendoraCurrentSubcategory = 'all';
+
+  const subfilters = document.getElementById('jewelrySubfilters');
+  subfilters.style.display = filter === 'jewelry' ? 'flex' : 'none';
+
+  document.querySelectorAll('.jewelry-subfilter').forEach(button => {
+    button.classList.toggle(
+      'active',
+      button.textContent.trim() === 'All Jewelry'
+    );
+  });
+
   splendoraRender(splendoraAllProducts, filter);
 
   const labels = {
@@ -290,6 +402,19 @@ function setFilter(filter) {
   });
 }
 
+function setJewelrySubcategory(subcategory) {
+  splendoraCurrentSubcategory = subcategory;
+  splendoraCurrentPage = 1;
+
+  document.querySelectorAll('.jewelry-subfilter').forEach(button => {
+    button.classList.toggle(
+      'active',
+      button.getAttribute('onclick').includes("'" + subcategory + "'")
+    );
+  });
+
+  splendoraRender(splendoraAllProducts, 'jewelry');
+}
 splendoraLoadProducts();
 ;
 </script>
